@@ -419,6 +419,10 @@ input[type="file"] {
                         <input type="radio" name="btnBgType" value="upload">
                         <span>رفع صورة</span>
                     </label>
+                    <label class="radio-item" onclick="selectButtonBgType(this, 'color')">
+                        <input type="radio" name="btnBgType" value="color">
+                        <span>لون</span>
+                    </label>
                 </div>
                 <div id="btnBgUploadContainer" style="display:none; margin-top:10px;">
                     <div class="upload-row">
@@ -427,6 +431,30 @@ input[type="file"] {
                         <input type="file" id="btnBgImageInput" accept="image/*" onchange="handleButtonBgImageUpload(this)">
                     </div>
                     <img id="btnBgImagePreview" class="bg-preview" alt="معاينة خلفية الأزرار">
+                </div>
+                <div id="btnBgColorContainer" style="display:none; margin-top:10px;">
+                    <div class="form-group">
+                        <label>لون الخلفية</label>
+                        <input type="color" id="buttonBgColor" value="#3d485b" oninput="triggerLiveUpdate()">
+                    </div>
+                    <div class="form-group">
+                        <label>شفافية الخلفية</label>
+                        <input type="range" id="buttonOpacity" min="0" max="100" value="35" oninput="updateRangeFill(this); triggerLiveUpdate();">
+                        <div class="range-value">
+                            <span>0%</span>
+                            <span id="buttonOpacityValue">35%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>ضبابية الخلفية (Blur)</label>
+                        <input type="range" id="buttonBlur" min="0" max="30" value="12" oninput="updateRangeFill(this); triggerLiveUpdate();">
+                        <div class="range-value">
+                            <span>0px</span>
+                            <span id="buttonBlurValue">12px</span>
+                            <span>30px</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -466,7 +494,7 @@ input[type="file"] {
             </div>
 
             <div class="form-group">
-                <label>لون الخط</label>
+                <label>لون النص (كل النصوص)</label>
                 <input type="color" id="fontColor" value="#ffffff" oninput="triggerLiveUpdate()">
             </div>
 
@@ -482,17 +510,6 @@ input[type="file"] {
 
             <!-- 3. الأزرار -->
             <h4><i class="fa-solid fa-button"></i> الأزرار</h4>
-
-            <div class="grid-2">
-                <div class="form-group">
-                    <label>لون خلفية الزر</label>
-                    <input type="color" id="buttonBgColor" value="#3d485b" oninput="triggerLiveUpdate()">
-                </div>
-                <div class="form-group">
-                    <label>لون النص</label>
-                    <input type="color" id="buttonTextColor" value="#ffffff" oninput="triggerLiveUpdate()">
-                </div>
-            </div>
 
             <div class="form-group">
                 <label>لون الأيقونة</label>
@@ -598,6 +615,8 @@ let designData = {
     fontColor: "#ffffff",
     fontSize: "20",
     buttonBgColor: "#3d485b",
+    buttonOpacity: "35",
+    buttonBlur: "12",
     buttonTextColor: "#ffffff",
     iconColor: "#ffffff",
     buttonRadius: "18",
@@ -655,7 +674,12 @@ function updateDesignData() {
     designData.fontColor = document.getElementById("fontColor").value;
     designData.fontSize = document.getElementById("fontSize").value;
     designData.buttonBgColor = document.getElementById("buttonBgColor").value;
-    designData.buttonTextColor = document.getElementById("buttonTextColor").value;
+    const opEl = document.getElementById("buttonOpacity");
+    if (opEl) designData.buttonOpacity = opEl.value;
+    const blEl = document.getElementById("buttonBlur");
+    if (blEl) designData.buttonBlur = blEl.value;
+    const btnTextEl = document.getElementById("buttonTextColor");
+    if (btnTextEl) designData.buttonTextColor = btnTextEl.value;
     designData.iconColor = document.getElementById("iconColor").value;
     designData.buttonRadius = document.getElementById("buttonRadius").value;
     designData.buttonShadow = document.getElementById("buttonShadow").value;
@@ -740,6 +764,8 @@ function selectButtonBgType(element, type) {
 
     designData.buttonBgType = type;
     document.getElementById("btnBgUploadContainer").style.display = type === "upload" ? "block" : "none";
+    const btnBgColorBox = document.getElementById("btnBgColorContainer");
+    if (btnBgColorBox) btnBgColorBox.style.display = type === "color" ? "block" : "none";
     if (type === "default") {
         designData.buttonBgImage = "";
         setBgPreview("btnBgImagePreview", "");
@@ -869,6 +895,14 @@ document.getElementById("buttonShadow")?.addEventListener("input", function() {
     document.getElementById("buttonShadowValue").textContent = this.value + "px";
 });
 
+document.getElementById("buttonOpacity")?.addEventListener("input", function() {
+    document.getElementById("buttonOpacityValue").textContent = this.value + "%";
+});
+
+document.getElementById("buttonBlur")?.addEventListener("input", function() {
+    document.getElementById("buttonBlurValue").textContent = this.value + "px";
+});
+
 /* نافذة التنبيه: بتستخدم نافذة admin.html المخصصة، ولو مش متاحة بترجع للـ alert العادي */
 function notify(msg, cb) {
     try {
@@ -968,6 +1002,10 @@ function applyDesignToControls(d) {
     setCtrl("fontSize", d.fontSize);
     setCtrlText("fontSizeValue", d.fontSize + "px");
     setCtrl("buttonBgColor", d.buttonBgColor);
+    setCtrl("buttonOpacity", d.buttonOpacity === undefined ? "35" : d.buttonOpacity);
+    setCtrlText("buttonOpacityValue", (d.buttonOpacity === undefined ? "35" : d.buttonOpacity) + "%");
+    setCtrl("buttonBlur", d.buttonBlur === undefined ? "12" : d.buttonBlur);
+    setCtrlText("buttonBlurValue", (d.buttonBlur === undefined ? "12" : d.buttonBlur) + "px");
     setCtrl("buttonTextColor", d.buttonTextColor);
     setCtrl("iconColor", d.iconColor);
     setCtrl("buttonRadius", d.buttonRadius);
@@ -980,6 +1018,8 @@ function applyDesignToControls(d) {
     setBgPreview("bgImagePreview", d.backgroundImage);
 
     setRadioUI("selectButtonBgType", d.buttonBgType || "default", "btnBgUploadContainer");
+    const btnBgColorBoxUI = document.getElementById("btnBgColorContainer");
+    if (btnBgColorBoxUI) btnBgColorBoxUI.style.display = (d.buttonBgType === "color") ? "block" : "none";
     setCtrl("btnBgUrlInput", d.buttonBgImage || "");
     setBgPreview("btnBgImagePreview", d.buttonBgImage);
 
