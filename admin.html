@@ -697,7 +697,8 @@
                 <label><i class="fa-solid fa-font"></i> نص العبارة داخل الإطار</label>
                 <input type="text" id="qrFramePhrase" value="SCAN ME" placeholder="مثال: SCAN ME" oninput="updateQRLive()">
             </div>
-            <hr style="margin: 15px 0; border: 0; border-top: 1px solid #e2e8f0;">
+                        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #e2e8f0;">
+
             <div class="grid-2">
                 <div class="form-group">
                     <label><i class="fa-solid fa-paint-brush"></i> لون نقاط الـ QR</label>
@@ -1057,10 +1058,16 @@
             const nextCode = prefixCode + formattedSeq;
 
             SafeSetValue("code", nextCode);
-            SafeSetValue("redirectUrl", "");
+            SafeSetValue(
+                "redirectUrl",
+                "https://abdallahelsobehy-art.github.io/Qr-codes/?code=" + nextCode
+            );
         }).catch(err => {
             SafeSetValue("code", prefixCode + "00001");
-            SafeSetValue("redirectUrl", "");
+            SafeSetValue(
+                "redirectUrl",
+                "https://abdallahelsobehy-art.github.io/Qr-codes/?code=" + (prefixCode + "00001")
+            );
         });
     }
 
