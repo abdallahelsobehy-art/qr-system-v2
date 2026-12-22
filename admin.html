@@ -503,7 +503,7 @@
         </div>
         <div class="login-body">
             <div class="input-box">
-                <input type="text" id="adminUsername" placeholder="اسم المستخدم" onkeypress="handleKeyPress(event)">
+                <input type="text" id="adminUsername" placeholder="الإيميل" onkeypress="handleKeyPress(event)">
                 <img src="assets/user-icon.png" class="input-icon-img" alt="مستخدم" style="position:absolute; top:50%; right:15px; transform:translateY(-50%); width:20px; height:20px; pointer-events:none; opacity:0.8;">
             </div>
             
@@ -697,7 +697,6 @@
                 <label><i class="fa-solid fa-font"></i> نص العبارة داخل الإطار</label>
                 <input type="text" id="qrFramePhrase" value="SCAN ME" placeholder="مثال: SCAN ME" oninput="updateQRLive()">
             </div>
-
             <hr style="margin: 15px 0; border: 0; border-top: 1px solid #e2e8f0;">
 
             <div class="grid-2">
@@ -807,6 +806,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
 <script>
     if ('serviceWorker' in navigator) {
@@ -835,8 +835,8 @@
         });
     }
 
-    const ADMIN_USERNAME = "abdallah.haroun";
-    const ADMIN_PASSWORD = "CODE010951";
+    // الدخول بقى بـ Firebase Auth (إيميل + باسورد) بدل الكلمة المكتوبة في الكود.
+    // إعداد الـ auth نفسه تحت بعد firebase.initializeApp، لأن Firebase لازم يتعمل له init الأول.
 
     function switchTab(tabId) {
         document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -903,32 +903,83 @@
         };
     }
 
+    function showAdminPanel() {
+        document.getElementById("loginModal").style.display = "none";
+        document.getElementById("adminContainer").style.display = "block";
+        document.getElementById("stickyFooter").style.display = "flex";
+        loadCustomerList();
+        generateNextCustomerCode();
+    }
+
+    function showLoginScreen() {
+        document.getElementById("adminContainer").style.display = "none";
+        document.getElementById("stickyFooter").style.display = "none";
+        document.getElementById("loginModal").style.display = "flex";
+    }
+
+    // البوابة: مفيش أي عرض ولا قراءة ولا كتابة قبل ما الدخول يتحقق
     window.onload = function() {
-        if (sessionStorage.getItem("adminLoggedIn") === "true") {
-            document.getElementById("loginModal").style.display = "none";
-            document.getElementById("adminContainer").style.display = "block";
-            document.getElementById("stickyFooter").style.display = "flex";
-            loadCustomerList();
-            generateNextCustomerCode();
-        }
+        auth.onAuthStateChanged(function (user) {
+            if (user) {
+                sessionStorage.setItem("adminLoggedIn", "true");
+                showAdminPanel();
+            } else {
+                sessionStorage.removeItem("adminLoggedIn");
+                showLoginScreen();
+            }
+        });
     };
+
+    let loginInProgress = false;
 
     function checkLogin() {
         const inputUser = document.getElementById("adminUsername").value.trim();
-        const inputPass = document.getElementById("adminPassword").value.trim();
+        const inputPass = document.getElementById("adminPassword").value;
         const errorMsg = document.getElementById("loginError");
+        const loginBtn = document.querySelector(".btn-login-submit");
 
-        if (inputUser === ADMIN_USERNAME && inputPass === ADMIN_PASSWORD) {
-            sessionStorage.setItem("adminLoggedIn", "true");
-            document.getElementById("loginModal").style.display = "none";
-            document.getElementById("adminContainer").style.display = "block";
-            document.getElementById("stickyFooter").style.display = "flex";
-            errorMsg.style.display = "none";
-            loadCustomerList();
-            generateNextCustomerCode();
-        } else {
+        if (!inputUser || !inputPass) {
+            errorMsg.textContent = "اكتب الإيميل والباسورد";
             errorMsg.style.display = "block";
+            return;
         }
+
+        if (loginInProgress) return;
+        loginInProgress = true;
+        errorMsg.style.display = "none";
+        if (loginBtn) {
+            loginBtn.disabled = true;
+            loginBtn.textContent = "جاري الدخول...";
+        }
+
+        auth.signInWithEmailAndPassword(inputUser, inputPass)
+            .then(function () {
+                document.getElementById("adminPassword").value = "";
+                // الباقي بيحصل في onAuthStateChanged
+            })
+            .catch(function (err) {
+                let msg = "الإيميل أو الباسورد غلط";
+                if (err && err.code === "auth/too-many-requests") {
+                    msg = "محاولات كتير غلط. استنى شوية وجرب تاني";
+                } else if (err && err.code === "auth/network-request-failed") {
+                    msg = "مشكلة في الاتصال بالنت";
+                } else if (err && err.code === "auth/user-not-found") {
+                    msg = "مفيش مستخدم بالإيميل ده";
+                } else if (err && err.code === "auth/invalid-email") {
+                    msg = "الإيميل مش صحيح";
+                } else if (err && err.code === "auth/invalid-credential") {
+                    msg = "الإيميل أو الباسورد غلط";
+                }
+                errorMsg.textContent = msg;
+                errorMsg.style.display = "block";
+            })
+            .finally(function () {
+                loginInProgress = false;
+                if (loginBtn) {
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = "دخول";
+                }
+            });
     }
 
     function handleKeyPress(e) {
@@ -939,7 +990,9 @@
 
     function logout() {
         sessionStorage.removeItem("adminLoggedIn");
-        location.reload();
+        auth.signOut().finally(function () {
+            location.reload();
+        });
     }
 
     const firebaseConfig = {
@@ -955,6 +1008,14 @@
 
     firebase.initializeApp(firebaseConfig);
     window.db = firebase.database(); // window.db عشان تبويب تخصيص الصفحة (iframe) يقدر يوصل له
+
+    // ===== Firebase Auth =====
+    const auth = firebase.auth();
+
+    // الجلسة تفضل محفوظة بعد الريفريش
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function (e) {
+        console.log("Auth persistence error:", e);
+    });
 
     let qrCodeInstance = null;
 
