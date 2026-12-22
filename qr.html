@@ -452,7 +452,7 @@ function applyDesign(design) {
     if (design.logoType === "upload" && design.logoImage) {
         logoImg.src = design.logoImage;
         logoWrapper.style.display = "flex";
-    } else if (design.logoImage === "") {
+    } else if (design.logoType === "upload") {
         logoWrapper.style.display = "none";
     }
 
