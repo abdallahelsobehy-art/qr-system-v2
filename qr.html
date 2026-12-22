@@ -7,6 +7,8 @@
 
 <title>QR Profile</title>
 
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Changa:wght@400;700&family=Almarai:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
 
 /* إخفاء الصفحة مؤقتاً في البداية لمنع ظهور أي ومض قبل التحويل المباشر */
@@ -20,13 +22,13 @@ display:flex;
 justify-content:center;
 align-items:center;
 padding:20px;
+font-family:Tahoma,sans-serif;
 }
 
 *{
 margin:0;
 padding:0;
 box-sizing:border-box;
-font-family:Tahoma,sans-serif;
 }
 
 .card{
@@ -125,7 +127,13 @@ cursor:pointer;
 content:"";
 position:absolute;
 inset:0;
-background:rgba(255,255,255,.75);
+background:var(--btn-tint, rgba(255,255,255,.75));
+}
+
+/* وضع اللون: ضبابية خلف الزر (بتشتغل بس مع الكلاس ده) */
+.btn.glass-bg{
+backdrop-filter:blur(var(--btn-blur, 12px));
+-webkit-backdrop-filter:blur(var(--btn-blur, 12px));
 }
 
 .btn span{
@@ -333,6 +341,18 @@ const preview = params.get("preview");
 
 let currentDesign = {};
 
+/* تحويل لون hex لـrgba بنسبة شفافية 0-100 */
+function hexToRgba(hex, percent) {
+    let h = String(hex == null ? "" : hex).trim().replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    let a = Number(percent);
+    if (isNaN(a)) a = 35;
+    a = Math.max(0, Math.min(100, a)) / 100;
+    if (isNaN(n) || h.length !== 6) return "rgba(61,72,91," + a + ")";
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+}
+
 /* تطبيق التصميم على الصفحة */
 function applyDesign(design) {
     currentDesign = design;
@@ -349,10 +369,12 @@ function applyDesign(design) {
         document.body.style.fontFamily = design.fontFamily;
     }
 
-    if (design.fontColor) {
-        document.getElementById("name").style.color = design.fontColor;
-        document.getElementById("description").style.color = design.fontColor;
-    }
+    /* لون النص: لون واحد لكل النصوص (الاسم، الوصف، الأزرار، الفوتر) */
+    const textColor = design.fontColor || design.buttonTextColor || "#ffffff";
+    document.getElementById("name").style.color = textColor;
+    document.getElementById("description").style.color = textColor;
+    const footerTextEl = document.getElementById("footerText");
+    if (footerTextEl) footerTextEl.style.color = textColor;
 
     if (design.fontSize) {
         document.getElementById("name").style.fontSize = design.fontSize + "px";
@@ -365,13 +387,28 @@ function applyDesign(design) {
         /* خلفية الزر */
         if (design.buttonBgType === "upload" && design.buttonBgImage) {
             btn.style.backgroundImage = `url('${design.buttonBgImage}')`;
+        } else if (design.buttonBgType === "color") {
+            btn.style.backgroundImage = "none";
         } else {
             btn.style.backgroundImage = `url("assets/card-bg.jpg")`;
         }
 
         /* لون خلفية الزر */
-        if (design.buttonBgColor) {
-            btn.style.backgroundColor = design.buttonBgColor;
+        if (design.buttonBgType === "color") {
+            /* وضع اللون: لون + شفافية + ضبابية، والستارة البيضا بتتشال */
+            const op = design.buttonOpacity === undefined || design.buttonOpacity === null || design.buttonOpacity === "" ? 35 : design.buttonOpacity;
+            const bl = design.buttonBlur === undefined || design.buttonBlur === null || design.buttonBlur === "" ? 12 : design.buttonBlur;
+            btn.style.backgroundColor = hexToRgba(design.buttonBgColor || "#3d485b", op);
+            btn.classList.add("glass-bg");
+            btn.style.setProperty("--btn-blur", Number(bl) + "px");
+            btn.style.setProperty("--btn-tint", "transparent");
+        } else {
+            btn.classList.remove("glass-bg");
+            btn.style.removeProperty("--btn-blur");
+            btn.style.removeProperty("--btn-tint");
+            if (design.buttonBgColor) {
+                btn.style.backgroundColor = design.buttonBgColor;
+            }
         }
 
         /* درجة الحدة */
@@ -385,10 +422,8 @@ function applyDesign(design) {
         }
 
         /* لون النص */
-        if (design.buttonTextColor) {
-            const span = btn.querySelector("span");
-            if (span) span.style.color = design.buttonTextColor;
-        }
+        const span = btn.querySelector("span");
+        if (span) span.style.color = textColor;
 
         /* لون الأيقونة */
         if (design.iconColor) {
