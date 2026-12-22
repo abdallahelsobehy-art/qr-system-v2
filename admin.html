@@ -698,7 +698,7 @@
                 <input type="text" id="qrFramePhrase" value="SCAN ME" placeholder="مثال: SCAN ME" oninput="updateQRLive()">
             </div>
                         <hr style="margin: 15px 0; border: 0; border-top: 1px solid #e2e8f0;">
-
+                        
             <div class="grid-2">
                 <div class="form-group">
                     <label><i class="fa-solid fa-paint-brush"></i> لون نقاط الـ QR</label>
@@ -1264,20 +1264,6 @@
     }
 
     function deleteCustomer() {
-        const code = SafeGetValue("code");
-        if (!code) {
-            showCustomAlert("يرجى تحديد كود العميل للحذف");
-            return;
-        }
-
-        showCustomConfirm("هل أنت متأكد من حذف هذا العميل نهائياً؟", function() {
-            db.ref("customers/" + code).remove()
-                .then(function() {
-                    showCustomAlert("تم حذف العميل بنجاح", function() {
-                        clearForm();
-                    });
-                })
-function deleteCustomer() {
         const code = SafeGetValue("code");
         if (!code) {
             showCustomAlert("يرجى تحديد كود العميل للحذف");
