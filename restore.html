@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>استرجاع عميل</title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#f4f6f9;padding:20px;display:flex;justify-content:center}
+.box{background:#fff;border-radius:12px;padding:22px;max-width:420px;width:100%;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+h1{font-size:18px;margin-bottom:6px;color:#1a202c}
+p{font-size:13px;color:#555;line-height:1.7;margin-bottom:14px}
+input{width:100%;padding:11px;margin-bottom:10px;border:1px solid #dcdcdc;border-radius:8px;font-size:14px}
+button{width:100%;padding:13px;border:none;border-radius:8px;background:#111;color:#fff;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}
+.ok{background:#e6ffed;border:1px solid #34a853;color:#1b5e20;padding:12px;border-radius:8px;font-size:13px;line-height:1.7;margin-top:12px;display:none}
+.err{background:#fff1f1;border:1px solid #c53030;color:#7f1d1d;padding:12px;border-radius:8px;font-size:13px;line-height:1.7;margin-top:12px;display:none}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>استرجاع عميل محذوف</h1>
+  <p>الكود: <b dir="ltr">CODE:245865600012</b><br>
+  سجّل دخول بنفس إيميل وباسورد اللوحة، وبعدها دوس استرجاع. السجل هيرجع بنفس الكود وبنفس بياناته القديمة.</p>
+
+  <div id="loginBox">
+    <input type="email" id="email" placeholder="الإيميل" dir="ltr">
+    <input type="password" id="password" placeholder="الباسورد" dir="ltr">
+    <button id="loginBtn">دخول</button>
+  </div>
+
+  <div id="restoreBox" style="display:none">
+    <button id="restoreBtn">استرجاع العميل</button>
+  </div>
+
+  <div class="ok" id="okBox"></div>
+  <div class="err" id="errBox"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyB2YTSo-sIhXUFMOlHV8AEVaduS9l1pwz8",
+  authDomain: "qr-system-b7326.firebaseapp.com",
+  databaseURL: "https://qr-system-b7326-default-rtdb.firebaseio.com",
+  projectId: "qr-system-b7326",
+  storageBucket: "qr-system-b7326.firebasestorage.app",
+  messagingSenderId: "316223189996",
+  appId: "1:316223189996:web:83895e0d6dc28ad99606c9"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+const CODE = "CODE:245865600012";
+
+const RECORD = {
+  catalog: "", description: "", facebook: "", footer: "", gmail: "", instagram: "",
+  instapay: "", linkedin: "", location: "", logo: "", messenger: "", name: "",
+  phone: "", pinterest: "",
+  redirectUrl: "https://abdallahelsobehy-art.github.io/Qr-codes/?code=" + CODE,
+  review: "", snapchat: "", telegram: "", tiktok: "", vodafonecash: "", website: "",
+  whatsapp: "", youtube: ""
+};
+
+const okBox = document.getElementById("okBox");
+const errBox = document.getElementById("errBox");
+function showOk(t){ okBox.textContent = t; okBox.style.display = "block"; errBox.style.display="none"; }
+function showErr(t){ errBox.textContent = t; errBox.style.display = "block"; okBox.style.display="none"; }
+
+document.getElementById("loginBtn").onclick = function(){
+  const email = document.getElementById("email").value.trim();
+  const pass = document.getElementById("password").value;
+  if (!email || !pass) { showErr("اكتب الإيميل والباسورد."); return; }
+  this.disabled = true;
+  auth.signInWithEmailAndPassword(email, pass)
+    .then(function(){ /* onAuthStateChanged handles UI */ })
+    .catch(function(e){ showErr("الدخول فشل: " + e.message); document.getElementById("loginBtn").disabled = false; });
+};
+
+auth.onAuthStateChanged(function(user){
+  if (user) {
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("restoreBox").style.display = "block";
+  } else {
+    document.getElementById("loginBox").style.display = "block";
+    document.getElementById("restoreBox").style.display = "none";
+  }
+});
+
+document.getElementById("restoreBtn").onclick = function(){
+  const btn = this;
+  btn.disabled = true;
+  db.ref("customers/" + CODE).set(RECORD)
+    .then(function(){
+      showOk("تم استرجاع العميل " + CODE + " بنجاح. افتح الكارت المطبوع وجرّبه.");
+      btn.textContent = "تم الاسترجاع ✓";
+    })
+    .catch(function(e){
+      showErr("الاسترجاع فشل: " + e.message);
+      btn.disabled = false;
+    });
+};
+</script>
+</body>
+</html>
