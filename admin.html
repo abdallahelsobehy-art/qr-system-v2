@@ -632,6 +632,13 @@
             <div class="form-group"><label><i class="fa-solid fa-location-dot"></i> الموقع الجغرافي (Location)</label><input type="text" id="location" placeholder="رابط خرائط جوجل"></div>
             <div class="form-group"><label><i class="fa-solid fa-star"></i> المراجعات (Review)</label><input type="text" id="review" placeholder="رابط تقييم جوجل"></div>
         </div>
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+
+        <div class="form-group">
+            <label><i class="fa-solid fa-plus-circle"></i> أزرار إضافية</label>
+            <div id="customButtonsList"></div>
+        </div>
+
         <div class="grid-2">
             <div class="form-group"><label><i class="fa-solid fa-wallet"></i> InstaPay</label><input type="text" id="instapay" placeholder="اسم الحساب / العنوان"></div>
             <div class="form-group"><label><i class="fa-solid fa-money-bill-transfer"></i> Cash</label><input type="text" id="vodafonecash" placeholder="رقم المحفظة"></div>
@@ -1099,6 +1106,174 @@
         }
     }
 
+    /* ===== الأزرار الإضافية ===== */
+    let cbFileCounter = 0;
+
+    function newCustomButtonId() {
+        return "cb" + Date.now() + Math.floor(Math.random() * 1000);
+    }
+
+    /* تصغير صورة الأيقونة قبل التخزين: أقصى بُعد 128px */
+    function compressImage(file, callback) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const img = new Image();
+            img.onload = function () {
+                const maxDim = 128;
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = Math.min(maxDim / w, maxDim / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                /* PNG بيفضل PNG عشان الشفافية ما تضيعش، وغير كده JPEG بجودة 0.8 */
+                const isPng = file && file.type === "image/png";
+                callback(canvas.toDataURL(isPng ? "image/png" : "image/jpeg", 0.8));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function makeCustomButtonRow(cid, data, isFirst) {
+        data = data || {};
+        const row = document.createElement("div");
+        row.className = "custom-btn-row";
+        row.setAttribute("data-cid", cid);
+        row.style.cssText = "display:flex; flex-direction:column; gap:6px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px dashed #e2e2e2;";
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.className = "cb-name";
+        nameInput.placeholder = "اسم الزرار";
+        nameInput.value = data.name || "";
+        nameInput.style.cssText = "flex:1 1 auto; min-width:0; width:auto; padding:8px; border:1px solid #dcdcdc; border-radius:6px; font-size:13px;";
+
+        const linkInput = document.createElement("input");
+        linkInput.type = "text";
+        linkInput.className = "cb-link";
+        linkInput.placeholder = "اللينك";
+        linkInput.value = data.link || "";
+        linkInput.style.cssText = "flex:1 1 auto; min-width:0; width:auto; padding:8px; border:1px solid #dcdcdc; border-radius:6px; font-size:13px;";
+
+        const fileId = "cbFile_" + (++cbFileCounter);
+        const uploadLabel = document.createElement("label");
+        uploadLabel.className = "btn-upload";
+        uploadLabel.setAttribute("for", fileId);
+        uploadLabel.innerHTML = '<i class="fa-solid fa-upload"></i> صورة';
+        uploadLabel.style.cssText = "padding:7px 10px; font-size:12px; flex:0 0 auto;";
+
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.id = fileId;
+        fileInput.accept = "image/*";
+        fileInput.style.display = "none";
+        fileInput.addEventListener("change", function () { handleCustomIconUpload(this); });
+
+        const preview = document.createElement("img");
+        preview.className = "cb-preview";
+        preview.alt = "";
+        preview.style.cssText = "width:32px; height:32px; object-fit:contain; border:1px solid #ddd; border-radius:6px; display:none; flex:0 0 auto;";
+        if (data.icon) {
+            preview.src = data.icon;
+            preview.style.display = "block";
+        }
+
+        let delBtn;
+        if (isFirst) {
+            /* الصف الأول: علامة الزائد بدل الإكس */
+            delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "cb-add";
+            delBtn.innerHTML = "+";
+            delBtn.title = "إضافة زرار";
+            delBtn.style.cssText = "width:30px; height:30px; border-radius:50%; border:none; background:#111; color:#fff; font-size:18px; line-height:1; cursor:pointer; flex:0 0 auto;";
+            delBtn.addEventListener("click", function () { addCustomButton(); });
+        } else {
+            delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "cb-del";
+            delBtn.innerHTML = "&#10005;";
+            delBtn.title = "حذف الزرار";
+            delBtn.style.cssText = "width:30px; height:30px; border-radius:50%; border:none; background:#c53030; color:#fff; font-size:13px; line-height:1; cursor:pointer; flex:0 0 auto;";
+            delBtn.addEventListener("click", function () { removeCustomButton(row); });
+        }
+
+        const line1 = document.createElement("div");
+        line1.style.cssText = "display:flex; gap:6px; align-items:center;";
+        line1.appendChild(nameInput);
+        line1.appendChild(delBtn);
+
+        const line2 = document.createElement("div");
+        line2.style.cssText = "display:flex; gap:6px; align-items:center;";
+        line2.appendChild(linkInput);
+        line2.appendChild(uploadLabel);
+        line2.appendChild(preview);
+
+        row.appendChild(line1);
+        row.appendChild(line2);
+        row.appendChild(fileInput);
+        return row;
+    }
+
+    function addCustomButton(data) {
+        const list = document.getElementById("customButtonsList");
+        if (!list) return;
+        const isFirst = list.children.length === 0;
+        list.appendChild(makeCustomButtonRow(newCustomButtonId(), data || {}, isFirst));
+    }
+
+    function removeCustomButton(row) {
+        showCustomConfirm("هل تريد حذف هذا الزرار؟", function () {
+            if (row && row.parentNode) row.parentNode.removeChild(row);
+        });
+    }
+
+    function handleCustomIconUpload(input) {
+        if (!input.files || !input.files[0]) return;
+        const row = input.closest(".custom-btn-row");
+        compressImage(input.files[0], function (dataUrl) {
+            if (!row) return;
+            const preview = row.querySelector(".cb-preview");
+            if (preview) {
+                preview.src = dataUrl;
+                preview.style.display = "block";
+            }
+        });
+    }
+
+    function renderCustomButtons(obj) {
+        const list = document.getElementById("customButtonsList");
+        if (!list) return;
+        list.innerHTML = "";
+        if (!obj || typeof obj !== "object") return;
+        Object.keys(obj).forEach(function (cid, idx) {
+            list.appendChild(makeCustomButtonRow(cid, obj[cid] || {}, idx === 0));
+        });
+    }
+
+    function collectCustomButtons() {
+        const out = {};
+        const list = document.getElementById("customButtonsList");
+        if (!list) return out;
+        list.querySelectorAll(".custom-btn-row").forEach(function (row) {
+            const nameEl = row.querySelector(".cb-name");
+            const linkEl = row.querySelector(".cb-link");
+            const preview = row.querySelector(".cb-preview");
+            const name = nameEl ? nameEl.value.trim() : "";
+            const link = linkEl ? linkEl.value.trim() : "";
+            const icon = (preview && preview.style.display !== "none") ? (preview.getAttribute("src") || "") : "";
+            if (!name && !link && !icon) return;
+            const cid = row.getAttribute("data-cid") || newCustomButtonId();
+            out[cid] = { name: name, link: link, icon: icon };
+        });
+        return out;
+    }
+
     function loadCustomerList() {
         db.ref("customers").on("value", function(snapshot) {
             const select = document.getElementById("customerSelect");
@@ -1180,6 +1355,8 @@
         SafeSetValue("vodafonecash", data.vodafonecash);
         SafeSetValue("footer", data.footer);
 
+        renderCustomButtons(data.customButtons || {});
+
         const preview = document.getElementById("logoPreview");
         if (data.logo && preview) {
             preview.src = data.logo;
@@ -1231,7 +1408,8 @@
             review: SafeGetValue("review"),
             instapay: SafeGetValue("instapay"),
             vodafonecash: SafeGetValue("vodafonecash"),
-            footer: SafeGetValue("footer")
+            footer: SafeGetValue("footer"),
+            customButtons: collectCustomButtons()
         };
 
         db.ref("customers/" + code).update(customerData) // update مش set عشان ما يمسحش فرع design
@@ -1309,6 +1487,7 @@
         SafeSetValue("instapay", "");
         SafeSetValue("vodafonecash", "");
         SafeSetValue("footer", "");
+        renderCustomButtons({});
         document.getElementById("customerSelect").value = "";
         const preview = document.getElementById("logoPreview");
         if (preview) preview.style.display = "none";
