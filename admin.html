@@ -634,15 +634,17 @@
         </div>
         <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
 
-        <div class="form-group">
-            <label><i class="fa-solid fa-plus-circle"></i> أزرار إضافية</label>
-            <div id="customButtonsList"></div>
-        </div>
 
         <div class="grid-2">
             <div class="form-group"><label><i class="fa-solid fa-wallet"></i> InstaPay</label><input type="text" id="instapay" placeholder="اسم الحساب / العنوان"></div>
             <div class="form-group"><label><i class="fa-solid fa-money-bill-transfer"></i> Cash</label><input type="text" id="vodafonecash" placeholder="رقم المحفظة"></div>
         </div>
+
+        <div class="form-group">
+            <label><i class="fa-solid fa-plus-circle"></i> أزرار إضافية</label>
+            <div id="customButtonsList"></div>
+        </div>
+
     </div>
 
     <!-- التبويب الثالث: تصميم وتوليد الـ QR -->
@@ -911,12 +913,20 @@
         };
     }
 
+    function ensureCustomButtonsReady() {
+        const list = document.getElementById("customButtonsList");
+        if (list && !list.children.length) {
+            list.appendChild(makeCustomButtonRow(newCustomButtonId(), {}, true));
+        }
+    }
+
     function showAdminPanel() {
         document.getElementById("loginModal").style.display = "none";
         document.getElementById("adminContainer").style.display = "block";
         document.getElementById("stickyFooter").style.display = "flex";
         loadCustomerList();
         generateNextCustomerCode();
+        ensureCustomButtonsReady();
     }
 
     function showLoginScreen() {
@@ -1250,10 +1260,15 @@
         const list = document.getElementById("customButtonsList");
         if (!list) return;
         list.innerHTML = "";
-        if (!obj || typeof obj !== "object") return;
-        Object.keys(obj).forEach(function (cid, idx) {
-            list.appendChild(makeCustomButtonRow(cid, obj[cid] || {}, idx === 0));
-        });
+        if (obj && typeof obj === "object") {
+            Object.keys(obj).forEach(function (cid, idx) {
+                list.appendChild(makeCustomButtonRow(cid, obj[cid] || {}, idx === 0));
+            });
+        }
+        /* لازم يفضل صف أول دايماً، عشان علامة الزائد تبقى موجودة */
+        if (!list.children.length) {
+            list.appendChild(makeCustomButtonRow(newCustomButtonId(), {}, true));
+        }
     }
 
     function collectCustomButtons() {
