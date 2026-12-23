@@ -7,7 +7,6 @@
 <title>تخصيص صفحة العميل - الورشة</title>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Changa:wght@400;700&family=Almarai:wght@400;700&display=swap" rel="stylesheet">
 
 <style>
 *{
@@ -17,8 +16,8 @@
 }
 
 body{
-    background:#f0f3f8;
-    font-family:'Cairo',sans-serif;
+    background:#f2f2f2;
+    font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     padding:15px;
     direction:rtl;
 }
@@ -49,7 +48,7 @@ body{
     width: 180px;
     height: 360px;
     background: #000;
-    border-radius: 25px;
+    border-radius: 20px;
     overflow: hidden;
     position: relative;
     box-shadow: 0 10px 30px rgba(0,0,0,0.3);
@@ -70,7 +69,7 @@ body{
 /* بطاقات أقسام التخصيص */
 .designer-card {
     background: #fff;
-    border-radius: 15px;
+    border-radius: 12px;
     padding: 20px;
     margin-bottom: 20px;
     box-shadow: 0 3px 10px rgba(0,0,0,.05);
@@ -78,7 +77,7 @@ body{
 
 .designer-card h3 {
     margin-bottom: 15px;
-    color: #3d485b;
+    color: #2d3748;
     font-size: 16px;
     display: flex;
     align-items: center;
@@ -93,7 +92,7 @@ body{
     color: #2d3748;
     font-size: 14px;
     font-weight: bold;
-    border-right: 3px solid #3d485b;
+    border-right: 3px solid #2d3748;
     padding-right: 10px;
 }
 
@@ -122,7 +121,7 @@ input[type="text"], input[type="color"], select {
     outline: none;
     background-color: #fff;
     transition: border-color 0.2s;
-    font-family: 'Cairo', sans-serif;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 input[type="color"] {
@@ -137,7 +136,7 @@ input[type="range"] {
     width: 100%;
     height: 6px;
     background: #e2e8f0;
-    border-radius: 3px;
+    border-radius: 6px;
     outline: none;
     padding: 0;
     cursor: pointer;
@@ -149,7 +148,7 @@ input[type="range"]::-webkit-slider-thumb {
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #3d485b;
+    background: #2d3748;
     cursor: pointer;
     transition: transform 0.1s;
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
@@ -160,7 +159,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 input[type="text"]:focus, select:focus {
-    border-color: #3d485b;
+    border-color: #2d3748;
 }
 
 .grid-2 {
@@ -198,6 +197,11 @@ input[type="text"]:focus, select:focus {
     background: #f8fafc;
 }
 
+/* قاعدة .form-group label بتخلي اللابل block فبتكسر الصف — دي بترجّعه صف واحد */
+.form-group label.radio-item {
+    display: flex;
+}
+
 .radio-item input[type="radio"] {
     appearance: none;
     -webkit-appearance: none;
@@ -215,21 +219,21 @@ input[type="text"]:focus, select:focus {
 }
 
 .radio-item input[type="radio"]:checked {
-    border-color: #3d485b;
+    border-color: #2d3748;
 }
 
 .radio-item input[type="radio"]:checked::after {
     content: "";
     width: 8px;
     height: 8px;
-    background: #3d485b;
+    background: #2d3748;
     border-radius: 50%;
     display: block;
 }
 
 .radio-item.active {
-    border-color: #3d485b;
-    background: #f8f9fa;
+    border-color: #3b82f6;
+    background: #eff6ff;
 }
 
 .options-grid {
@@ -259,25 +263,25 @@ input[type="text"]:focus, select:focus {
 }
 
 .option-box.active {
-    border-color: #3d485b;
-    background: #f1f3f6;
-    box-shadow: 0 0 0 1px #3d485b;
+    border-color: #3b82f6;
+    background: #eff6ff;
+    box-shadow: 0 0 0 1px #3b82f6;
 }
 
 .btn {
     width: 100%;
     padding: 12px;
     border: none;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: 6px;
+    font-size: 15px;
     font-weight: bold;
     cursor: pointer;
     transition: opacity 0.2s;
-    font-family: 'Cairo', sans-serif;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .btn-save-design {
-    background-color: #3d485b;
+    background-color: #111;
     color: #fff;
     margin-top: 15px;
 }
@@ -288,9 +292,9 @@ input[type="text"]:focus, select:focus {
 
 /* تثبيت اللون الأبيض بالكامل لكلمة وأيقونة زر المعرض */
 label.btn-gallery {
-    background: #3d485b !important;
+    background: #2d3748 !important;
     color: #ffffff !important;
-    padding: 8px 14px;
+    padding: 8px 15px;
     border-radius: 6px;
     font-size: 13px;
     font-weight: bold;
@@ -299,7 +303,7 @@ label.btn-gallery {
     align-items: center;
     gap: 6px;
     border: none;
-    font-family: 'Cairo', sans-serif;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     transition: opacity 0.2s;
     white-space: nowrap;
 }
@@ -636,7 +640,7 @@ function updateRangeFill(slider) {
     const max = parseFloat(slider.max) || 100;
     const val = parseFloat(slider.value);
     const percentage = ((val - min) / (max - min)) * 100;
-    slider.style.background = `linear-gradient(to left, #3d485b ${percentage}%, #e2e8f0 ${percentage}%)`;
+    slider.style.background = `linear-gradient(to left, #2d3748 ${percentage}%, #e2e8f0 ${percentage}%)`;
 }
 
 function initRanges() {
