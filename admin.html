@@ -257,6 +257,23 @@
         .btn-qr { background-color: #2d3748; color: #fff; }
         .btn-download { background-color: #111; color: #fff; margin-top: 10px; }
 
+        /* سطر الاسترجاع الفاتح */
+        .row-light {
+            background: #edf2f7;
+            color: #4a5568;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 12.5px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            width: 100%;
+            border: none;
+            cursor: pointer;
+        }
+
         .qr-section {
             margin-bottom: 20px;
             padding: 15px;
@@ -559,6 +576,8 @@
                 </div>
             </div>
         </div>
+
+        <button class="row-light" onclick="location.href='restore.html'"><i class="fa-solid fa-clock-rotate-left"></i> استرجاع عميل محذوف</button>
 
         <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
 
@@ -1429,6 +1448,12 @@
 
         db.ref("customers/" + code).update(customerData) // update مش set عشان ما يمسحش فرع design
         .then(function() {
+            /* النسخة الاحتياطية بعد الحفظ مباشرة — لو فشلت الحفظ نفسه مش بيتأثر */
+            return backupCustomer(code, customerData.name).catch(function(e) {
+                console.log("Backup failed:", e);
+            });
+        })
+        .then(function() {
             showCustomAlert("تم حفظ بيانات العميل بنجاح", function() {
                 showCustomConfirm(
                     "هل تريد تحميل ملف الـ QR الآن؟",
@@ -1456,6 +1481,25 @@
         });
     }
 
+    /* ===== النسخ الاحتياطي =====
+       نسخة كاملة من السجل + فهرس خفيف (من غير صور) في نفس لحظة الحفظ. */
+    function backupCustomer(code, name) {
+        return db.ref("customers/" + code).once("value").then(function(snapshot) {
+            const full = snapshot.val();
+            if (!full) return null;
+            const now = new Date().toISOString();
+            return db.ref("customers_backup_fulls/" + code).set(full)
+                .then(function() {
+                    return db.ref("customers_backup_index/" + code).update({
+                        name: (name || full.name || "").trim(),
+                        code: code,
+                        savedAt: now,
+                        deletedAt: null
+                    });
+                });
+        });
+    }
+
     function deleteCustomer() {
         const code = SafeGetValue("code");
         if (!code) {
@@ -1464,14 +1508,24 @@
         }
 
         showCustomConfirm("هل أنت متأكد من حذف هذا العميل نهائياً؟", function() {
-            db.ref("customers/" + code).remove()
+            /* الترتيب: نسخة كاملة → تعليم محذوف في الفهرس → الحذف.
+               لو النسخة فشلت، مفيش حذف خالص. */
+            backupCustomer(code, SafeGetValue("name"))
                 .then(function() {
-                    showCustomAlert("تم حذف العميل بنجاح", function() {
+                    return db.ref("customers_backup_index/" + code).update({
+                        deletedAt: new Date().toISOString()
+                    });
+                })
+                .then(function() {
+                    return db.ref("customers/" + code).remove();
+                })
+                .then(function() {
+                    showCustomAlert("تم حذف العميل. نسخته محفوظة وتقدر ترجّعها من صفحة استرجاع عميل محذوف.", function() {
                         clearForm();
                     });
                 })
                 .catch(function(error) {
-                    showCustomAlert("خطأ أثناء الحذف: " + error.message);
+                    showCustomAlert("مفيش حذف: " + error.message + " — العميل زي ما هو في مكانه.");
                 });
         });
     }
