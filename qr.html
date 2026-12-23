@@ -595,8 +595,8 @@ db.ref("customers/" + id).once("value")
         return;
     }
 
-    /* التوجيه المباشر لو موجود ولسنا في وضع المعاينة */
-    if (!preview && data.redirectUrl && data.redirectUrl.trim() !== "") {
+    /* التوجيه المباشر لو موجود — في المعاينة وفي الزيارة العادية، عشان المعاينة توري اللي الزائر بيشوفه */
+    if (data.redirectUrl && data.redirectUrl.trim() !== "") {
         const safeRedirect = normalizeLink(data.redirectUrl);
         if (safeRedirect) { window.location.replace(safeRedirect); return; }
     }
