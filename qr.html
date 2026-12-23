@@ -353,6 +353,41 @@ function hexToRgba(hex, percent) {
     return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
 
+/* ===== فلتر اللينكات =====
+   بيسمح بس بـ http / https / tel / mailto / whatsapp،
+   وأي حاجة تانية بتترجع فاضية فما بيتعملش لينك. */
+function normalizeLink(value, mode) {
+    let v = String(value == null ? "" : value).trim();
+    if (!v) return "";
+
+    /* لينك ملصوق بصيغة ماركداون: [https://x](https://x) */
+    const md = v.match(/\]\(\s*(https?:\/\/[^\s)]+)\s*\)/i);
+    if (md) v = md[1];
+
+    if (mode === "tel") {
+        const num = v.replace(/[^\d+]/g, "");
+        return num.replace(/\D/g, "").length >= 6 ? "tel:" + num : "";
+    }
+    if (mode === "mailto") return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "mailto:" + v : "";
+    if (mode === "wa") {
+        const num = v.replace(/\D/g, "");
+        return num.length >= 8 ? "https://wa.me/" + num : "";
+    }
+
+    const m = v.match(/^([a-z][a-z0-9+.\-]*):/i);
+    if (m) return ["http", "https", "tel", "mailto", "whatsapp"].indexOf(m[1].toLowerCase()) > -1 ? v : "";
+    if (v.indexOf("//") === 0) return "https:" + v;
+    return /^(www\.)?[a-z0-9\-]+(\.[a-z0-9\-]+)+([\/?#]|$)/i.test(v) ? "https://" + v : "";
+}
+
+function setSafeLink(el, value, mode) {
+    if (!el) return false;
+    const url = normalizeLink(value, mode);
+    if (!url) { el.removeAttribute("href"); return false; }
+    el.href = url;
+    return true;
+}
+
 /* تطبيق التصميم على الصفحة */
 function applyDesign(design) {
     currentDesign = design;
@@ -502,6 +537,45 @@ function applyDesign(design) {
     }
 }
 
+/* ===== الأزرار الإضافية ===== */
+function renderCustomButtons(list) {
+    const card = document.querySelector(".card");
+    const footer = document.getElementById("footerText");
+    if (!card || !footer) return;
+    if (!list || typeof list !== "object") return;
+
+    /* مكان الأزرار الإضافية: بعد زرار إنستجرام */
+    let insertAfter = document.getElementById("instagram") || footer;
+
+    Object.keys(list).sort().forEach(function (cid) {
+        const item = list[cid] || {};
+        const name = String(item.name == null ? "" : item.name).trim();
+        const url = normalizeLink(item.link);
+        if (!url) return; /* لينك مرفوض → الزر مش بيتضاف */
+
+        const a = document.createElement("a");
+        a.className = "btn";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.href = url;
+
+        if (item.icon) {
+            const img = document.createElement("img");
+            img.className = "custom-icon";
+            img.src = item.icon;
+            img.alt = "";
+            a.appendChild(img);
+        }
+
+        const span = document.createElement("span");
+        span.textContent = name || url;
+        a.appendChild(span);
+
+        insertAfter.parentNode.insertBefore(a, insertAfter.nextSibling);
+        insertAfter = a;
+    });
+}
+
 /* استقبال التصميم من صفحة المعاينة */
 window.addEventListener("message", function(event) {
     if (event.data.type === "applyDesign") {
@@ -523,8 +597,8 @@ db.ref("customers/" + id).once("value")
 
     /* التوجيه المباشر لو موجود ولسنا في وضع المعاينة */
     if (!preview && data.redirectUrl && data.redirectUrl.trim() !== "") {
-        window.location.replace(data.redirectUrl.trim());
-        return;
+        const safeRedirect = normalizeLink(data.redirectUrl);
+        if (safeRedirect) { window.location.replace(safeRedirect); return; }
     }
 
     /* إظهار الصفحة */
@@ -547,134 +621,115 @@ db.ref("customers/" + id).once("value")
     /* ربط وإظهار الأزرار */
     if (data.phone && data.phone.trim() !== "") {
         const phoneBtn = document.getElementById("phone");
-        phoneBtn.href = "tel:" + data.phone.trim();
-        phoneBtn.style.display = "flex";
+        if (setSafeLink(phoneBtn, data.phone, "tel")) phoneBtn.style.display = "flex";
     }
 
     if (data.whatsapp && data.whatsapp.trim() !== "") {
         const el = document.getElementById("whatsapp");
-        let waNum = data.whatsapp.replace(/\D/g, '');
-        el.href = "https://wa.me/" + waNum;
-        el.style.display = "flex";
+        if (setSafeLink(el, data.whatsapp, "wa")) el.style.display = "flex";
     }
 
     if (data.telegram && data.telegram.trim() !== "") {
         const el = document.getElementById("telegram");
-        el.href = data.telegram.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.telegram)) el.style.display = "flex";
     }
 
     if (data.messenger && data.messenger.trim() !== "") {
         const el = document.getElementById("messenger");
-        el.href = data.messenger.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.messenger)) el.style.display = "flex";
     }
 
     if (data.facebook && data.facebook.trim() !== "") {
         const el = document.getElementById("facebook");
-        el.href = data.facebook.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.facebook)) el.style.display = "flex";
     }
 
     if (data.instagram && data.instagram.trim() !== "") {
         const el = document.getElementById("instagram");
-        el.href = data.instagram.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.instagram)) el.style.display = "flex";
     }
 
     if (data.tiktok && data.tiktok.trim() !== "") {
         const el = document.getElementById("tiktok");
-        el.href = data.tiktok.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.tiktok)) el.style.display = "flex";
     }
 
     if (data.snapchat && data.snapchat.trim() !== "") {
         const el = document.getElementById("snapchat");
-        el.href = data.snapchat.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.snapchat)) el.style.display = "flex";
     }
 
     if (data.pinterest && data.pinterest.trim() !== "") {
         const el = document.getElementById("pinterest");
-        el.href = data.pinterest.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.pinterest)) el.style.display = "flex";
     }
 
     if (data.youtube && data.youtube.trim() !== "") {
         const el = document.getElementById("youtube");
-        el.href = data.youtube.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.youtube)) el.style.display = "flex";
     }
 
     if (data.linkedin && data.linkedin.trim() !== "") {
         const el = document.getElementById("linkedin");
-        el.href = data.linkedin.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.linkedin)) el.style.display = "flex";
     }
 
     if (data.website && data.website.trim() !== "") {
         const el = document.getElementById("website");
-        el.href = data.website.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.website)) el.style.display = "flex";
     }
 
     if (data.catalog && data.catalog.trim() !== "") {
         const el = document.getElementById("catalog");
-        el.href = data.catalog.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.catalog)) el.style.display = "flex";
     }
 
     if (data.gmail && data.gmail.trim() !== "") {
         const el = document.getElementById("gmail");
-        el.href = "mailto:" + data.gmail.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.gmail, "mailto")) el.style.display = "flex";
     }
 
     if (data.location && data.location.trim() !== "") {
         const el = document.getElementById("location");
-        el.href = data.location.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.location)) el.style.display = "flex";
     }
 
     if (data.review && data.review.trim() !== "") {
         const el = document.getElementById("review");
-        el.href = data.review.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.review)) el.style.display = "flex";
     }
 
     if (data.instapay && data.instapay.trim() !== "") {
         const el = document.getElementById("instapay");
-        el.href = data.instapay.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.instapay)) el.style.display = "flex";
     }
 
     if (data.vodafonecash && data.vodafonecash.trim() !== "") {
         const el = document.getElementById("vodafonecash");
-        el.href = data.vodafonecash.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.vodafonecash)) el.style.display = "flex";
     }
 
     if (data.orangecash && data.orangecash.trim() !== "") {
         const el = document.getElementById("orangecash");
-        el.href = data.orangecash.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.orangecash)) el.style.display = "flex";
     }
 
     if (data.etisalatcash && data.etisalatcash.trim() !== "") {
         const el = document.getElementById("etisalatcash");
-        el.href = data.etisalatcash.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.etisalatcash)) el.style.display = "flex";
     }
 
     if (data.wecash && data.wecash.trim() !== "") {
         const el = document.getElementById("wecash");
-        el.href = data.wecash.trim();
-        el.style.display = "flex";
+        if (setSafeLink(el, data.wecash)) el.style.display = "flex";
     }
 
     /* معالجة عرض نص الحقوق */
     document.getElementById("footerText").textContent = 
         (data.footer && data.footer.trim() !== "") ? data.footer : "جميع الحقوق محفوظة ✓";
+
+    /* الأزرار الإضافية — قبل التصميم عشان تاخد نفس التنسيق */
+    renderCustomButtons(data.customButtons);
 
     /* تطبيق التصميم المخصص إن وجد */
     if (data.design) {
