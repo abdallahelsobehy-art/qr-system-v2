@@ -167,6 +167,17 @@ height:38px;
 object-fit:contain;
 }
 
+/* رسالة حالة تحميل الكتالوج (بتظهر بس لو الملف مش موجود أو الاتصال فشل) */
+.catalog-status{
+display:none;
+margin-top:10px;
+color:#ffe0e0;
+font-size:13px;
+font-weight:bold;
+text-align:center;
+text-shadow:0 2px 5px rgba(0,0,0,.5);
+}
+
 .footer{
 margin-top:20px;
 color:#fff;
@@ -276,6 +287,7 @@ text-shadow:0 2px 5px rgba(0,0,0,.5);
 <img src="assets/catalog.png" class="custom-icon">
 <span>Catalog</span>
 </a>
+<div id="catalogStatus" class="catalog-status"></div>
 
 <!-- الجيميل -->
 <a id="gmail" class="btn" target="_blank" style="display:none;">
@@ -634,6 +646,78 @@ window.addEventListener("message", function(event) {
     }
 });
 
+/* ===== الكتالوج كملف PDF =====
+   الملف متخزن في catalogs/<code>/data كـData URL، وبيتقرا وقت الضغط بس. */
+let catalogFileMode = false;
+let catalogBusy = false;
+
+function dataUrlToBlobUrl(dataUrl) {
+    const str = String(dataUrl || "");
+    const comma = str.indexOf(",");
+    if (comma < 0) return "";
+    const meta = str.slice(0, comma);
+    const b64 = str.slice(comma + 1);
+    const m = meta.match(/data:([^;]+)/);
+    const mime = (m && m[1]) ? m[1] : "application/pdf";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: mime }));
+}
+
+function showCatalogStatus(msg) {
+    const el = document.getElementById("catalogStatus");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.style.display = msg ? "block" : "none";
+}
+
+function setCatalogLoading(on) {
+    const el = document.getElementById("catalog");
+    if (!el) return;
+    const label = el.querySelector("span");
+    if (label) label.textContent = on ? "جاري التحميل..." : "Catalog";
+    el.style.opacity = on ? "0.7" : "";
+    el.style.pointerEvents = on ? "none" : "";
+}
+
+function openCatalogFile(e) {
+    if (!catalogFileMode) return;      /* وضع الرابط: السلوك العادي */
+    e.preventDefault();
+    if (catalogBusy) return;
+    if (!id) return;
+
+    catalogBusy = true;
+    showCatalogStatus("");
+    setCatalogLoading(true);
+
+    /* نفتح التاب فوراً (وسط ضغطة المستخدم) عشان المتصفح ما يمنعوش */
+    const win = window.open("", "_blank");
+
+    db.ref("catalogs/" + id + "/data").once("value").then(function (snapshot) {
+        const dataUrl = snapshot.val();
+        if (!dataUrl) throw new Error("EMPTY");
+
+        const blobUrl = dataUrlToBlobUrl(dataUrl);
+        if (!blobUrl) throw new Error("EMPTY");
+
+        if (win) {
+            win.location.href = blobUrl;
+        } else {
+            showCatalogStatus("المتصفح منع فتح التاب. دوس على الزرار تاني.");
+        }
+        setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
+    }).catch(function (err) {
+        if (win) { try { win.close(); } catch (e) {} }
+        showCatalogStatus(err && err.message === "EMPTY"
+            ? "ملف الكتالوج مش موجود."
+            : "تعذر تحميل الكتالوج، جرب تاني.");
+    }).then(function () {
+        catalogBusy = false;
+        setCatalogLoading(false);
+    });
+}
+
 /* تحميل البيانات من Firebase */
 db.ref("customers/" + id).once("value")
 .then(function(snapshot){
@@ -732,7 +816,16 @@ db.ref("customers/" + id).once("value")
         if (setSafeLink(el, data.website)) el.style.display = "flex";
     }
 
-    if (data.catalog && data.catalog.trim() !== "") {
+    if (data.catalogType === "file") {
+        /* كتالوج PDF: الزرار بيتقرا وقت الضغط بس */
+        const el = document.getElementById("catalog");
+        if (el) {
+            catalogFileMode = true;
+            el.removeAttribute("href");
+            el.addEventListener("click", openCatalogFile);
+            el.style.display = "flex";
+        }
+    } else if (data.catalog && data.catalog.trim() !== "") {
         const el = document.getElementById("catalog");
         if (setSafeLink(el, data.catalog)) el.style.display = "flex";
     }
