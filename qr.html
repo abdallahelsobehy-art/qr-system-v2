@@ -167,6 +167,14 @@ height:38px;
 object-fit:contain;
 }
 
+/* أيقونة حفظ جهة الاتصال: مقاس متوسط أكبر شوية */
+#saveContact .custom-icon{
+width:44px;
+height:44px;
+object-fit:cover;
+border-radius:10px;
+}
+
 /* رسالة حالة تحميل الكتالوج (بتظهر بس لو الملف مش موجود أو الاتصال فشل) */
 .catalog-status{
 display:none;
@@ -209,6 +217,12 @@ text-shadow:0 2px 5px rgba(0,0,0,.5);
 <h1 id="name"></h1>
 
 <p id="description"></p>
+
+<!-- 💾 حفظ جهة الاتصال -->
+<a id="saveContact" class="btn" style="display:none;">
+<img src="assets/save-contact.png" class="custom-icon">
+<span>حفظ جهة الاتصال</span>
+</a>
 
 <!-- 📞 زر الاتصال المباشر -->
 <a id="phone" class="btn" style="display:none;">
@@ -646,6 +660,63 @@ window.addEventListener("message", function(event) {
     }
 });
 
+/* ===== حفظ جهة الاتصال (vCard) ===== */
+let cardData = null;
+
+function vcardEscape(v){
+    return String(v || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/\r?\n/g, "\\n")
+        .replace(/,/g, "\\,")
+        .replace(/;/g, "\\;");
+}
+
+function digitsOnly(v){
+    return String(v || "").replace(/[^0-9]/g, "");
+}
+
+function buildVCard(d){
+    const name = (d.name || "").trim() || "Contact";
+    const lines = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:" + vcardEscape(name),
+        "N:" + vcardEscape(name) + ";;;;",
+        "ORG:" + vcardEscape(name)
+    ];
+
+    if (d.phone) lines.push("TEL;TYPE=CELL:" + String(d.phone).replace(/\s/g, ""));
+
+    const wa = digitsOnly(d.whatsapp);
+    if (wa && wa !== digitsOnly(d.phone)) lines.push("TEL;TYPE=CELL:+" + wa);
+
+    const mail = d.gmail || d.email || "";
+    if (mail) lines.push("EMAIL;TYPE=INTERNET:" + String(mail).trim());
+
+    if (d.website) lines.push("URL:" + String(d.website).trim());
+    if (d.location) lines.push("ADR;TYPE=WORK:;;" + vcardEscape(d.location) + ";;;;");
+
+    lines.push("END:VCARD");
+    return lines.join("\r\n");
+}
+
+function saveContactFile(e){
+    if (e) e.preventDefault();
+    if (!cardData) return;
+
+    const blob = new Blob([buildVCard(cardData)], { type: "text/vcard;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safe = (cardData.name || "contact").replace(/[\\\/:*?"<>|]/g, " ").trim() || "contact";
+
+    a.href = url;
+    a.download = safe + ".vcf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+}
+
 /* ===== الكتالوج كملف PDF =====
    الملف متخزن في catalogs/<code>/data كـData URL، وبيتقرا وقت الضغط بس. */
 let catalogFileMode = false;
@@ -751,6 +822,18 @@ db.ref("customers/" + id).once("value")
     }
 
     syncMediaLayout();
+
+    /* زر حفظ جهة الاتصال: يظهر لو فيه رقم أو واتساب */
+    cardData = data;
+    const saveBtn = document.getElementById("saveContact");
+    if (saveBtn) {
+        if ((data.phone && String(data.phone).trim() !== "") || (data.whatsapp && String(data.whatsapp).trim() !== "")) {
+            saveBtn.onclick = saveContactFile;
+            saveBtn.style.display = "flex";
+        } else {
+            saveBtn.style.display = "none";
+        }
+    }
 
     document.getElementById("name").textContent = data.name || "";
     document.getElementById("description").textContent = data.description || "";
