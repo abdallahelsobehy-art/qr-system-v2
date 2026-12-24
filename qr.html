@@ -194,6 +194,24 @@ font-weight:bold;
 text-shadow:0 2px 5px rgba(0,0,0,.5);
 }
 
+/* عداد فتح الكارت: نوتش صغيرة تحت الوصف */
+.views-count{
+display:none;
+width:fit-content;
+margin:-16px auto 16px;
+padding:3px 11px;
+border-radius:999px;
+background:rgba(255,255,255,.18);
+color:#fff;
+font-size:12px;
+font-weight:bold;
+align-items:center;
+gap:5px;
+text-shadow:0 1px 3px rgba(0,0,0,.45);
+}
+.views-count.on{display:flex;}
+.views-eye{display:flex;align-items:center;opacity:.9;}
+
 </style>
 
 </head>
@@ -217,6 +235,14 @@ text-shadow:0 2px 5px rgba(0,0,0,.5);
 <h1 id="name"></h1>
 
 <p id="description"></p>
+
+<!-- عداد فتح الكارت: عين صغيرة + الرقم تحت الوصف -->
+<div id="viewsCount" class="views-count">
+<span id="viewsNumber">0</span>
+<span class="views-eye" aria-hidden="true">
+<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+</span>
+</div>
 
 <!-- 💾 حفظ جهة الاتصال -->
 <a id="saveContact" class="btn" style="display:none;">
@@ -448,6 +474,21 @@ function applyDesign(design) {
     const textColor = design.fontColor || design.buttonTextColor || "#ffffff";
     document.getElementById("name").style.color = textColor;
     document.getElementById("description").style.color = textColor;
+
+    /* عداد الفتح بياخد نفس لون النص (الرقم والعين)، وخلفية النوتش بتتظبط معاه */
+    const viewsEl = document.getElementById("viewsCount");
+    if (viewsEl) {
+        viewsEl.style.color = textColor;
+        const hx = String(textColor).replace("#", "");
+        let rr = 255, gg = 255, bb = 255;
+        if (hx.length === 6) {
+            rr = parseInt(hx.slice(0, 2), 16);
+            gg = parseInt(hx.slice(2, 4), 16);
+            bb = parseInt(hx.slice(4, 6), 16);
+        }
+        const lum = (0.299 * rr) + (0.587 * gg) + (0.114 * bb);
+        viewsEl.style.background = (lum > 150) ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.18)";
+    }
     const footerTextEl = document.getElementById("footerText");
     if (footerTextEl) footerTextEl.style.color = textColor;
 
@@ -810,6 +851,29 @@ db.ref("customers/" + id).once("value")
     /* إظهار الصفحة */
     document.body.style.opacity = "1";
 
+    /* عداد فتح الكارت: بيزيد واحد كل فتحة، وبيظهر تحت في الكارت (مش في المعاينة) */
+    if (id) {
+        const viewsEl = document.getElementById("viewsCount");
+        const showViews = function (n) {
+            if (!viewsEl) return;
+            const num = (n === null || n === undefined || isNaN(n)) ? 0 : n;
+            const numEl = document.getElementById("viewsNumber");
+            if (numEl) numEl.textContent = num;
+            viewsEl.classList.add("on");
+        };
+        if (!preview) {
+            db.ref("views/" + id).transaction(function (cur) {
+                return (cur || 0) + 1;
+            }).then(function (res) {
+                showViews(res && res.snapshot ? res.snapshot.val() : 0);
+            }).catch(function () {});
+        } else {
+            db.ref("views/" + id).once("value").then(function (snap) {
+                showViews(snap.val());
+            }).catch(function () {});
+        }
+    }
+
     /* معالجة عرض إطار اللوجو */
     const logoElem = document.getElementById("logo");
     const logoWrapper = document.getElementById("logoWrapper");
@@ -837,6 +901,10 @@ db.ref("customers/" + id).once("value")
 
     document.getElementById("name").textContent = data.name || "";
     document.getElementById("description").textContent = data.description || "";
+
+    /* عنوان التاب: اسم العميل بدل QR Profile */
+    const pageName = (data.name || "").trim();
+    document.title = pageName !== "" ? pageName : "QR Profile";
 
     /* ربط وإظهار الأزرار */
     if (data.phone && data.phone.trim() !== "") {
