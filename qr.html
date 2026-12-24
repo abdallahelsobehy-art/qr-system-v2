@@ -40,9 +40,9 @@ text-align:center;
 /* غلاف الصورة العلويه */
 .cover-image {
 width: 100%;
-height: 200px;
+height: 190px;
 border-radius: 18px;
-margin-bottom: 20px;
+margin-bottom: 0;
 overflow: hidden;
 position: relative;
 background: url("assets/background.jpg") center center/cover;
@@ -58,26 +58,39 @@ display: block;
 
 /* إطار اللوجو */
 .logo-container{
-width: 100%;
-height: 200px;
-border-radius: 18px;
-margin: 20px auto;
+width: 210px;
+height: 210px;
+border-radius: 50%;
+margin: 14px auto;
 overflow: hidden;
 position: relative;
-background: url("assets/card-bg.jpg") center center/cover;
-box-shadow: 0 6px 15px rgba(0,0,0,.25);
+padding: 3px;
+background: #ffffff url("assets/card-bg.jpg") center center/cover;
+box-shadow: 0 6px 15px rgba(0,0,0,.30);
 display: flex;
 align-items: center;
 justify-content: center;
-padding: 15px;
 }
 
-.logo-container::before{
-content: "";
-position: absolute;
-inset: 0;
-background: rgba(255,255,255,.75);
-z-index: 1;
+.logo-inner{
+width: 100%;
+height: 100%;
+border-radius: 50%;
+background: #ffffff;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 12px;
+overflow: hidden;
+}
+
+/* لو فيه غلاف: ٣٥٪ من اللوجو على الغلاف والباقي تحته */
+.card.has-cover .logo-container{
+margin-top: -73px;
+}
+
+.card.has-logo #name{
+margin-top: 6px;
 }
 
 .logo-container img{
@@ -91,6 +104,7 @@ display: block;
 
 #name{
 color:#fff;
+margin-top: 18px;
 font-size:34px;
 margin-bottom:5px;
 text-shadow:0 2px 8px rgba(0,0,0,.5);
@@ -178,7 +192,7 @@ text-shadow:0 2px 5px rgba(0,0,0,.5);
 
 <!-- برواز اللوجو -->
 <div id="logoWrapper" class="logo-container" style="display:none;">
-    <img id="logo">
+    <div class="logo-inner"><img id="logo"></div>
 </div>
 
 <h1 id="name"></h1>
@@ -535,7 +549,43 @@ function applyDesign(design) {
     } else if (design.coverImage === "") {
         coverWrapper.style.display = "none";
     }
+
+    styleLogoRing(design);
+    syncMediaLayout();
 }
+
+/* إطار اللوجو بياخد نفس لون وخلفية الزراير */
+function styleLogoRing(design){
+    const ring = document.getElementById("logoWrapper");
+    if (!ring) return;
+
+    if (design.buttonBgType === "upload" && design.buttonBgImage) {
+        ring.style.backgroundImage = "url('" + design.buttonBgImage + "')";
+        ring.style.backgroundColor = "transparent";
+        ring.classList.remove("glass-bg");
+    } else if (design.buttonBgType === "color") {
+        ring.style.backgroundImage = "none";
+        ring.style.backgroundColor = design.buttonBgColor || "#3d485b";
+        ring.classList.remove("glass-bg");
+    } else {
+        ring.style.backgroundImage = "url('assets/card-bg.jpg')";
+        ring.style.backgroundColor = "transparent";
+        ring.classList.remove("glass-bg");
+    }
+}
+
+/* يظبط مكان اللوجو والغلاف حسب الموجود فعلاً */
+function syncMediaLayout(){
+    const card = document.querySelector(".card");
+    const cw = document.getElementById("coverWrapper");
+    const lw = document.getElementById("logoWrapper");
+    if (!card) return;
+    const coverOn = !!(cw && cw.style.display !== "none");
+    const logoOn = !!(lw && lw.style.display !== "none");
+    card.classList.toggle("has-cover", coverOn);
+    card.classList.toggle("has-logo", logoOn);
+}
+
 
 /* ===== الأزرار الإضافية ===== */
 function renderCustomButtons(list) {
@@ -614,6 +664,8 @@ db.ref("customers/" + id).once("value")
     } else {
         logoWrapper.style.display = "none";
     }
+
+    syncMediaLayout();
 
     document.getElementById("name").textContent = data.name || "";
     document.getElementById("description").textContent = data.description || "";
