@@ -208,6 +208,44 @@
             box-shadow: 0 0 0 1px #3b82f6;
         }
 
+        /* ===== الكتالوج: رابط أو ملف PDF ===== */
+        .catalog-types {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .catalog-types .option-box { height: 44px; }
+        .catalog-file-row {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        .catalog-file-row.show { display: flex; }
+        .catalog-file-info {
+            flex: 1 1 100%;
+            font-size: 12.5px;
+            color: #2d3748;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 10px;
+            word-break: break-all;
+        }
+        .btn-clear-file {
+            background: #c53030;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
         .opt-preview-square { width: 22px; height: 22px; background: #2d3748; border-radius: 2px; }
         .opt-preview-dots { width: 22px; height: 22px; background: radial-gradient(circle, #2d3748 40%, transparent 45%); }
         .opt-preview-rounded { width: 22px; height: 22px; background: #2d3748; border-radius: 6px; }
@@ -644,7 +682,21 @@
             <div class="form-group"><label><i class="fa-solid fa-globe"></i> الموقع الإلكتروني (Website)</label><input type="text" id="website" placeholder="https://..."></div>
         </div>
         <div class="grid-2">
-            <div class="form-group"><label><i class="fa-solid fa-book-open"></i> الكتالوج (Catalog)</label><input type="text" id="catalog" placeholder="رابط الكتالوج"></div>
+            <div class="form-group">
+                <label><i class="fa-solid fa-book-open"></i> الكتالوج (Catalog)</label>
+                <input type="hidden" id="catalogType" value="link">
+                <div class="catalog-types">
+                    <div class="option-box active" id="catTypeLink" onclick="selectCatalogType('link', this)"><span style="font-size:13px;font-weight:bold;">رابط</span></div>
+                    <div class="option-box" id="catTypeFile" onclick="selectCatalogType('file', this)"><span style="font-size:13px;font-weight:bold;">ملف PDF</span></div>
+                </div>
+                <input type="text" id="catalog" placeholder="رابط الكتالوج">
+                <div class="catalog-file-row" id="catalogFileRow">
+                    <label class="btn-upload" for="catalogPdf"><i class="fa-solid fa-file-pdf"></i> اختيار ملف PDF</label>
+                    <input type="file" id="catalogPdf" accept="application/pdf" style="display:none;" onchange="handleCatalogFile(this)">
+                    <button type="button" class="btn-clear-file" id="catalogClearBtn" style="display:none;" onclick="clearCatalogFile()">مسح الملف</button>
+                    <div class="catalog-file-info" id="catalogFileInfo" style="display:none;"></div>
+                </div>
+            </div>
             <div class="form-group"><label><i class="fa-solid fa-envelope"></i> البريد الإلكتروني (Gmail)</label><input type="text" id="gmail" placeholder="name@gmail.com"></div>
         </div>
         <div class="grid-2">
@@ -947,7 +999,7 @@
         generateNextCustomerCode();
         ensureCustomButtonsReady();
     }
-
+    
     function showLoginScreen() {
         document.getElementById("adminContainer").style.display = "none";
         document.getElementById("stickyFooter").style.display = "none";
@@ -1363,6 +1415,182 @@
         });
     }
 
+    /* ===== الكتالوج: رابط أو ملف PDF =====
+       الملف بيتخزن في catalogs/<code> بره سجل العميل، والسجل بياخد النوع والرابط بس. */
+    const CATALOG_MAX_BYTES = 4 * 1024 * 1024;   /* 4 ميجا */
+    let catalogFileData = null;   /* Data URL للملف الجديد اللي اتختار ولسه مااتحفظش */
+    let catalogFileMeta = null;   /* { name, size } للملف الجديد */
+    let catalogSavedMeta = null;  /* { name, size } للملف المحفوظ في الداتابيز */
+    let catalogExpectedSaved = false; /* العميل متسجل إنه عنده ملف (قبل ما نقرا الاسم) */
+
+    function formatFileSize(bytes) {
+        const n = Number(bytes) || 0;
+        if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " ميجا";
+        if (n >= 1024) return Math.round(n / 1024) + " كيلو";
+        return n + " بايت";
+    }
+
+    function selectCatalogType(type, el) {
+        SafeSetValue("catalogType", type);
+        if (el && el.parentElement) {
+            el.parentElement.querySelectorAll(".option-box").forEach(function (b) { b.classList.remove("active"); });
+            el.classList.add("active");
+        }
+        applyCatalogTypeUI();
+    }
+
+    function applyCatalogTypeUI() {
+        const type = SafeGetValue("catalogType") || "link";
+        const linkInput = document.getElementById("catalog");
+        const fileRow = document.getElementById("catalogFileRow");
+        if (linkInput) linkInput.style.display = (type === "file") ? "none" : "";
+        if (fileRow) {
+            if (type === "file") fileRow.classList.add("show");
+            else fileRow.classList.remove("show");
+        }
+        renderCatalogFileInfo();
+    }
+
+    function renderCatalogFileInfo() {
+        const info = document.getElementById("catalogFileInfo");
+        const clearBtn = document.getElementById("catalogClearBtn");
+        if (!info) return;
+        const meta = catalogFileMeta || catalogSavedMeta;
+        if (meta) {
+            info.textContent = (catalogFileMeta ? "ملف جديد: " : "الملف المحفوظ: ") + meta.name + " (" + formatFileSize(meta.size) + ")";
+            info.style.display = "block";
+            if (clearBtn) clearBtn.style.display = "inline-block";
+        } else {
+            info.textContent = "";
+            info.style.display = "none";
+            if (clearBtn) clearBtn.style.display = "none";
+        }
+    }
+
+    function handleCatalogFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        if (!isPdf) {
+            showCustomAlert("الملف لازم يكون PDF. اختار ملف بامتداد .pdf");
+            input.value = "";
+            return;
+        }
+        if (file.size > CATALOG_MAX_BYTES) {
+            showCustomAlert("حجم الملف " + formatFileSize(file.size) + " والحد الأقصى 4 ميجا. اضغط الملف وجرب تاني.");
+            input.value = "";
+            return;
+        }
+
+        const doRead = function () {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                catalogFileData = e.target.result;
+                catalogFileMeta = { name: file.name, size: file.size };
+                renderCatalogFileInfo();
+            };
+            reader.onerror = function () {
+                showCustomAlert("تعذر قراءة الملف، جرب تاني.");
+            };
+            reader.readAsDataURL(file);
+        };
+
+        /* استبدال ملف موجود: تأكيد قبل ما نستبدله */
+        if (catalogSavedMeta || catalogFileMeta) {
+            const oldName = (catalogFileMeta || catalogSavedMeta).name;
+            showCustomConfirm(
+                "فيه ملف كتالوج بالفعل («" + oldName + "»). هل تريد استبداله بالملف الجديد؟",
+                doRead,
+                function () { input.value = ""; }
+            );
+        } else {
+            doRead();
+        }
+    }
+
+    function clearCatalogFile() {
+        showCustomConfirm(
+            "هل تريد مسح ملف الكتالوج من الفورم؟ (الملف المحفوظ في الداتابيز مش بيتمسح)",
+            function () {
+                catalogFileData = null;
+                catalogFileMeta = null;
+                catalogSavedMeta = null;
+                catalogExpectedSaved = false;
+                const inp = document.getElementById("catalogPdf");
+                if (inp) inp.value = "";
+                /* الكارت مش هيعرض زرار الكتالوج طالما مفيش ملف ولا رابط */
+                SafeSetValue("catalogType", "link");
+                const linkBox = document.getElementById("catTypeLink");
+                const fileBox = document.getElementById("catTypeFile");
+                if (linkBox && fileBox) {
+                    linkBox.classList.add("active");
+                    fileBox.classList.remove("active");
+                }
+                applyCatalogTypeUI();
+            },
+            function () {}
+        );
+    }
+
+    /* بيتنادى من populateForm: بيحمّل نوع الكتالوج واسم الملف المحفوظ (من غير الـdata) */
+    function setCatalogFromData(data) {
+        catalogFileData = null;
+        catalogFileMeta = null;
+        catalogSavedMeta = null;
+        const inp = document.getElementById("catalogPdf");
+        if (inp) inp.value = "";
+
+        const type = (data && data.catalogType === "file") ? "file" : "link";
+        catalogExpectedSaved = (type === "file");
+        SafeSetValue("catalogType", type);
+        const linkBox = document.getElementById("catTypeLink");
+        const fileBox = document.getElementById("catTypeFile");
+        if (linkBox && fileBox) {
+            if (type === "file") { fileBox.classList.add("active"); linkBox.classList.remove("active"); }
+            else { linkBox.classList.add("active"); fileBox.classList.remove("active"); }
+        }
+        applyCatalogTypeUI();
+
+        if (type !== "file") return;
+
+        /* نقرا الاسم والحجم بس — مش الـdata (ممكن تكون 4 ميجا) */
+        const code = SafeGetValue("code");
+        if (!code) return;
+        Promise.all([
+            db.ref("catalogs/" + code + "/name").once("value"),
+            db.ref("catalogs/" + code + "/size").once("value")
+        ]).then(function (res) {
+            const name = res[0].val();
+            const size = res[1].val();
+            if (name) {
+                catalogSavedMeta = { name: name, size: size || 0 };
+                renderCatalogFileInfo();
+            } else {
+                catalogExpectedSaved = false;
+            }
+        }).catch(function (e) {
+            console.log("Catalog meta error:", e);
+        });
+    }
+
+    function resetCatalogForm() {
+        catalogFileData = null;
+        catalogFileMeta = null;
+        catalogSavedMeta = null;
+        catalogExpectedSaved = false;
+        const inp = document.getElementById("catalogPdf");
+        if (inp) inp.value = "";
+        SafeSetValue("catalogType", "link");
+        const linkBox = document.getElementById("catTypeLink");
+        const fileBox = document.getElementById("catTypeFile");
+        if (linkBox && fileBox) {
+            linkBox.classList.add("active");
+            fileBox.classList.remove("active");
+        }
+        applyCatalogTypeUI();
+    }
+
     function populateForm(id, data) {
         SafeSetValue("code", id);
         SafeSetValue("redirectUrl", data.redirectUrl);
@@ -1388,6 +1616,8 @@
         SafeSetValue("instapay", data.instapay);
         SafeSetValue("vodafonecash", data.vodafonecash);
         SafeSetValue("footer", data.footer);
+
+        setCatalogFromData(data);
 
         renderCustomButtons(data.customButtons || {});
 
@@ -1419,6 +1649,12 @@
             return;
         }
 
+        /* وضع «ملف PDF» من غير ملف: نوقف قبل أي كتابة */
+        if (SafeGetValue("catalogType") === "file" && !catalogFileData && !catalogSavedMeta && !catalogExpectedSaved) {
+            showCustomAlert("الكتالوج على وضع «ملف PDF» ومفيش ملف محدد. اختار ملف PDF أو بدّل على «رابط».");
+            return;
+        }
+
         const customerData = {
             redirectUrl: SafeGetValue("redirectUrl"),
             name: SafeGetValue("name"),
@@ -1436,7 +1672,8 @@
             youtube: SafeGetValue("youtube"),
             linkedin: SafeGetValue("linkedin"),
             website: SafeGetValue("website"),
-            catalog: SafeGetValue("catalog"),
+            catalog: (SafeGetValue("catalogType") === "file") ? "" : SafeGetValue("catalog"),
+            catalogType: (SafeGetValue("catalogType") === "file") ? "file" : "link",
             gmail: SafeGetValue("gmail"),
             location: SafeGetValue("location"),
             review: SafeGetValue("review"),
@@ -1446,8 +1683,31 @@
             customButtons: collectCustomButtons()
         };
 
-        db.ref("customers/" + code).update(customerData) // update مش set عشان ما يمسحش فرع design
+        /* ملف الكتالوج الجديد بيتكتب الأول — لو فشل مفيش كتابة على العميل */
+        const catalogStep = (customerData.catalogType === "file" && catalogFileData)
+            ? db.ref("catalogs/" + code).set({
+                data: catalogFileData,
+                name: catalogFileMeta ? catalogFileMeta.name : "",
+                size: catalogFileMeta ? catalogFileMeta.size : 0,
+                savedAt: new Date().toISOString()
+            })
+            : Promise.resolve();
+
+        catalogStep
         .then(function() {
+            return db.ref("customers/" + code).update(customerData); // update مش set عشان ما يمسحش فرع design
+        })
+        .then(function() {
+            /* الملف اتكتب: بقى هو «المحفوظ» ومفيش حاجة معلّقة */
+            if (customerData.catalogType === "file" && catalogFileData) {
+                catalogSavedMeta = catalogFileMeta;
+                catalogExpectedSaved = true;
+                catalogFileData = null;
+                catalogFileMeta = null;
+                const inp = document.getElementById("catalogPdf");
+                if (inp) inp.value = "";
+                renderCatalogFileInfo();
+            }
             /* النسخة الاحتياطية بعد الحفظ مباشرة — لو فشلت الحفظ نفسه مش بيتأثر */
             return backupCustomer(code, customerData.name).catch(function(e) {
                 console.log("Backup failed:", e);
@@ -1556,6 +1816,7 @@
         SafeSetValue("instapay", "");
         SafeSetValue("vodafonecash", "");
         SafeSetValue("footer", "");
+        resetCatalogForm();
         renderCustomButtons({});
         document.getElementById("customerSelect").value = "";
         const preview = document.getElementById("logoPreview");
