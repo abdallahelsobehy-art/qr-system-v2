@@ -689,12 +689,13 @@ function updateDesignData() {
     designData.buttonShadow = document.getElementById("buttonShadow").value;
 }
 
-function compressImage(file, callback) {
+function compressImage(file, maxDim, callback) {
+    /* لو اتنادى بالشكل القديم (file, callback) نستخدم ١٢٠٠ */
+    if (typeof maxDim === "function") { callback = maxDim; maxDim = 1200; }
     const reader = new FileReader();
     reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
-            const maxDim = 1200;
             let w = img.width, h = img.height;
             if (w > maxDim || h > maxDim) {
                 const ratio = Math.min(maxDim / w, maxDim / h);
@@ -815,7 +816,7 @@ function selectCoverType(element, type) {
 
 function handleCoverImageUpload(input) {
     if (input.files && input.files[0]) {
-        compressImage(input.files[0], function(dataUrl) {
+        compressImage(input.files[0], 900, function(dataUrl) {
             designData.coverImage = dataUrl;
             document.getElementById("coverUrlInput").value = dataUrl;
             setBgPreview("coverImagePreview", dataUrl);
@@ -872,7 +873,7 @@ function selectLogoType(element, type) {
 
 function handleLogoImageUpload(input) {
     if (input.files && input.files[0]) {
-        compressImage(input.files[0], function(dataUrl) {
+        compressImage(input.files[0], 400, function(dataUrl) {
             designData.logoImage = dataUrl;
             document.getElementById("customLogoUrlInput").value = dataUrl;
             setBgPreview("logoImagePreview", dataUrl);
