@@ -140,6 +140,30 @@
             font-weight: bold;
             cursor: pointer;
         }
+        .btn-purge {
+            background: #fff;
+            color: #c53030;
+            border: 1px solid #c53030;
+            padding: 7px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-purge-all {
+            background: #fff;
+            color: #c53030;
+            border: 1px solid #c53030;
+            padding: 9px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+
 
         .empty {
             text-align: center;
@@ -217,6 +241,9 @@
     </div>
 
     <label class="section-title"><i class="fa-solid fa-trash-can-arrow-up"></i> العملاء المحذوفين</label>
+    <div id="purgeAllWrap" style="display:none; margin-bottom:10px;">
+        <button class="btn-purge-all" onclick="confirmPurgeAll()"><i class="fa-solid fa-trash-can"></i> مسح كل المحذوفين نهائياً</button>
+    </div>
     <div id="deletedList"><div class="empty">جاري التحميل...</div></div>
 </div>
 
@@ -306,8 +333,12 @@
     function getLiveKeys() {
         return auth.currentUser.getIdToken()
             .then(function (token) {
-                const url = firebaseConfig.databaseURL + "/customers.json?shallow=true&auth=" + encodeURIComponent(token);
-                return fetch(url, { cache: "no-store" });
+                /* التوكن بيتبعت في الهيدر مش في اللينك، عشان ميبانش في الهيستوري ولا في أي لوج */
+                const url = firebaseConfig.databaseURL + "/customers.json?shallow=true";
+                return fetch(url, {
+                    cache: "no-store",
+                    headers: { "Authorization": "Bearer " + token }
+                });
             })
             .then(function (res) {
                 if (!res.ok) throw new Error("HTTP " + res.status);
@@ -365,6 +396,9 @@
             return String(b.deletedAt).localeCompare(String(a.deletedAt));
         });
 
+        const purgeWrap = document.getElementById("purgeAllWrap");
+        if (purgeWrap) purgeWrap.style.display = rows.length ? "block" : "none";
+
         if (!rows.length) {
             const box = document.createElement("div");
             box.className = "empty";
@@ -387,6 +421,9 @@
             info.appendChild(nameEl);
             info.appendChild(metaEl);
 
+            const actions = document.createElement("div");
+            actions.style.cssText = "display:flex; gap:8px; align-items:center; flex-wrap:wrap;";
+
             const btn = document.createElement("button");
             btn.className = "btn-restore";
             btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> استرجاع';
@@ -394,8 +431,18 @@
                 confirmRestore(row.key, row.name);
             });
 
+            const purgeBtn = document.createElement("button");
+            purgeBtn.className = "btn-purge";
+            purgeBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> حذف نهائي';
+            purgeBtn.addEventListener("click", function () {
+                confirmPurge(row.key, row.name);
+            });
+
+            actions.appendChild(btn);
+            actions.appendChild(purgeBtn);
+
             item.appendChild(info);
-            item.appendChild(btn);
+            item.appendChild(actions);
             list.appendChild(item);
         });
     }
@@ -420,6 +467,54 @@
             });
         }).catch(function (e) {
             showAlert("تعذر الاسترجاع: " + e.message);
+        });
+    }
+
+    /* ===== الحذف النهائي ===== */
+    function confirmPurge(key, label) {
+        showConfirm('هتحذف "' + (label || key) + '" نهائياً من النسخة الاحتياطية. مش هينفع ترجّعه بعد كده. متأكد؟', function () {
+            doPurge(key);
+        });
+    }
+
+    function doPurge(key) {
+        db.ref("customers_backup_fulls/" + key).remove()
+            .then(function () {
+                return db.ref("customers_backup_index/" + key).remove();
+            })
+            .then(function () {
+                showAlert("تم حذف النسخة نهائياً.", function () {
+                    loadDeleted();
+                });
+            })
+            .catch(function (e) {
+                showAlert("تعذر الحذف: " + e.message);
+            });
+    }
+
+    function confirmPurgeAll() {
+        const keys = Object.keys(indexCache).filter(function (k) {
+            return !liveKeys.has(k);
+        });
+        if (!keys.length) return;
+        showConfirm("هتحذف " + keys.length + " عميل نهائياً من النسخة الاحتياطية. مش هينفع ترجّعهم بعد كده. متأكد؟", function () {
+            doPurgeAll(keys);
+        });
+    }
+
+    function doPurgeAll(keys) {
+        Promise.all(keys.map(function (k) {
+            return db.ref("customers_backup_fulls/" + k).remove().then(function () {
+                return db.ref("customers_backup_index/" + k).remove();
+            });
+        })).then(function () {
+            showAlert("تم حذف " + keys.length + " عميل نهائياً.", function () {
+                loadDeleted();
+            });
+        }).catch(function (e) {
+            showAlert("تعذر الحذف: " + e.message, function () {
+                loadDeleted();
+            });
         });
     }
 
