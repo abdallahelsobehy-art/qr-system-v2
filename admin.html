@@ -254,6 +254,38 @@
         .opt-preview-classy-rounded { width: 22px; height: 22px; background: #2d3748; border-radius: 6px 14px 6px 14px; }
         .opt-preview-dot-corner { width: 22px; height: 22px; background: #2d3748; border-radius: 50%; }
 
+
+        .btn-link-add {
+            margin-top: 8px;
+            background: #fff;
+            color: #111;
+            border: 1.5px solid #111;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .footer-link-box {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .footer-link-box input {
+            flex: 1;
+        }
+
+        .footer-link-hint {
+            display: block;
+            margin-top: 6px;
+            color: #718096;
+            font-size: 12px;
+        }
+
         .file-input-wrapper {
             display: flex;
             gap: 10px;
@@ -652,6 +684,12 @@
         <div class="form-group">
             <label><i class="fa-solid fa-copyright"></i> الحقوق (الفوتر)</label>
             <input type="text" id="footer" placeholder="اتركها فارغة لظهور: جميع الحقوق محفوظة ✓">
+            <button type="button" class="btn-link-add" id="footerLinkAdd" onclick="showFooterLink()"><i class="fa-solid fa-link"></i> إضافة لينك على نص الفوتر</button>
+            <div class="footer-link-box" id="footerLinkBox" style="display:none;">
+                <input type="text" id="footerLink" placeholder="https://..." dir="ltr" style="text-align:left">
+                <button type="button" class="btn-clear-file" onclick="clearFooterLink()"><i class="fa-solid fa-xmark"></i> حذف</button>
+            </div>
+            <small class="footer-link-hint">لو حطيت لينك، نص الفوتر يبقى زرار في الكارت واللي يدوس عليه يروح للينك.</small>
         </div>
     </div>
 
@@ -960,7 +998,6 @@
             if (callback) callback();
         };
     }
-
     function showCustomConfirm(message, onConfirm, onCancel) {
         const modal = document.getElementById("customModal");
         const msgEl = document.getElementById("customModalMsg");
@@ -1616,6 +1653,8 @@
         SafeSetValue("instapay", data.instapay);
         SafeSetValue("vodafonecash", data.vodafonecash);
         SafeSetValue("footer", data.footer);
+        SafeSetValue("footerLink", data.footerLink);
+        syncFooterLinkUI();
 
         setCatalogFromData(data);
 
@@ -1680,6 +1719,7 @@
             instapay: SafeGetValue("instapay"),
             vodafonecash: SafeGetValue("vodafonecash"),
             footer: SafeGetValue("footer"),
+            footerLink: SafeGetValue("footerLink"),
             customButtons: collectCustomButtons()
         };
 
@@ -1816,6 +1856,8 @@
         SafeSetValue("instapay", "");
         SafeSetValue("vodafonecash", "");
         SafeSetValue("footer", "");
+        SafeSetValue("footerLink", "");
+        syncFooterLinkUI();
         resetCatalogForm();
         renderCustomButtons({});
         document.getElementById("customerSelect").value = "";
@@ -1823,6 +1865,29 @@
         if (preview) preview.style.display = "none";
         
         generateNextCustomerCode();
+    }
+
+    function showFooterLink() {
+        const box = document.getElementById("footerLinkBox");
+        const btn = document.getElementById("footerLinkAdd");
+        if (box) box.style.display = "flex";
+        if (btn) btn.style.display = "none";
+        const inp = document.getElementById("footerLink");
+        if (inp) inp.focus();
+    }
+
+    function clearFooterLink() {
+        SafeSetValue("footerLink", "");
+        syncFooterLinkUI();
+    }
+
+    function syncFooterLinkUI() {
+        const val = SafeGetValue("footerLink");
+        const box = document.getElementById("footerLinkBox");
+        const btn = document.getElementById("footerLinkAdd");
+        const has = !!(val && String(val).trim() !== "");
+        if (box) box.style.display = has ? "flex" : "none";
+        if (btn) btn.style.display = has ? "none" : "inline-block";
     }
 
     function updateQRLive() {
